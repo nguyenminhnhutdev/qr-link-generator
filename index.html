@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="Tạo mã QR từ bất kỳ liên kết nào.">
+  <title>Tạo mã QR từ liên kết</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #101827;
+      color: #f3f6fc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(ellipse at 50% 0, #263b55, transparent 58%), #101827;
+    }
+
+    main {
+      width: min(100%, 460px);
+      padding: 34px 26px;
+      border: 1px solid #2a3a52;
+      border-radius: 24px;
+      background: #182337;
+      text-align: center;
+      box-shadow: 0 24px 70px #0004;
+    }
+
+    .icon {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 18px;
+      place-items: center;
+      border-radius: 15px;
+      background: #72e0bd;
+      color: #10231f;
+    }
+
+    h1 { margin: 0; font-size: clamp(24px, 6vw, 32px); letter-spacing: -.04em; }
+    .intro { margin: 10px 0 22px; color: #9cabc0; font-size: 14px; line-height: 1.6; }
+
+    form { display: grid; gap: 12px; text-align: left; }
+
+    label { color: #c4d2e6; font-size: 13px; font-weight: 600; }
+
+    input {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 14px;
+      border: 1px solid #354761;
+      border-radius: 12px;
+      outline: none;
+      background: #111b2b;
+      color: #f3f6fc;
+      font: inherit;
+    }
+
+    input:focus { border-color: #72e0bd; box-shadow: 0 0 0 3px #72e0bd2b; }
+
+    button {
+      min-height: 48px;
+      border: 0;
+      border-radius: 12px;
+      background: #72e0bd;
+      color: #10231f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover { background: #8cebcf; }
+    button:focus-visible { outline: 3px solid #f3f6fc; outline-offset: 3px; }
+
+    .qr-frame {
+      display: grid;
+      width: 272px;
+      height: 272px;
+      max-width: 100%;
+      margin: 24px auto 18px;
+      place-items: center;
+      padding: 14px;
+      border-radius: 18px;
+      background: #fff;
+    }
+
+    #qr { display: block; width: 100%; height: 100%; object-fit: contain; }
+    [hidden] { display: none !important; }
+
+    .url {
+      overflow-wrap: anywhere;
+      margin: 0;
+      padding: 13px;
+      border: 1px solid #2a3a52;
+      border-radius: 12px;
+      background: #111b2b;
+      color: #c4d2e6;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .note { margin: 14px 0 0; color: #9cabc0; font-size: 12px; line-height: 1.5; }
+    #error { color: #ff9a9a; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="icon" aria-hidden="true">
+      <svg width="25" height="25" viewBox="0 0 24 24" fill="none">
+        <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v6h-2zM14 18h2v2h-2z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <h1>Tạo mã QR từ liên kết</h1>
+    <p class="intro">Dán liên kết bạn muốn chia sẻ, rồi quét mã QR bằng camera điện thoại.</p>
+
+    <form id="qr-form">
+      <label for="link">Liên kết</label>
+      <input id="link" name="link" type="url" placeholder="https://example.com" autocomplete="url" required>
+      <button type="submit">Tạo mã QR</button>
+    </form>
+
+    <section id="result" aria-live="polite" hidden>
+      <div class="qr-frame">
+        <img id="qr" alt="Mã QR cho liên kết đã nhập">
+      </div>
+      <p class="url" id="link-preview"></p>
+    </section>
+
+    <p class="note" id="error" role="alert" hidden>Không tải được ảnh QR. Hãy kiểm tra kết nối internet rồi thử lại.</p>
+  </main>
+  <script>
+    const form = document.getElementById('qr-form');
+    const linkInput = document.getElementById('link');
+    const result = document.getElementById('result');
+    const qr = document.getElementById('qr');
+    const error = document.getElementById('error');
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      error.hidden = true;
+
+      const link = linkInput.value.trim();
+      let parsedLink;
+      try {
+        parsedLink = new URL(link);
+      } catch {
+        linkInput.setCustomValidity('Vui lòng nhập một liên kết hợp lệ.');
+        linkInput.reportValidity();
+        return;
+      }
+
+      if (!['http:', 'https:'].includes(parsedLink.protocol)) {
+        linkInput.setCustomValidity('Liên kết phải bắt đầu bằng http:// hoặc https://.');
+        linkInput.reportValidity();
+        return;
+      }
+
+      linkInput.setCustomValidity('');
+      result.hidden = false;
+      document.getElementById('link-preview').textContent = link;
+      qr.src = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=0&data=${encodeURIComponent(link)}`;
+    });
+
+    linkInput.addEventListener('input', () => linkInput.setCustomValidity(''));
+    qr.addEventListener('error', () => {
+      result.hidden = true;
+      error.hidden = false;
+    });
+  </script>
+</body>
+</html>
